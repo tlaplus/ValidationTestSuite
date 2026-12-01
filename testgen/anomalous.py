@@ -35,5 +35,5 @@ def make_case(condition):
     return case
 
 # Create test cases for anomalous conditions
-def anomalous_cases():
-    return [make_case(condition) for condition in AnomalousCondition]
+def anomalous_cases(conditions):
+    return [make_case(condition) for condition in conditions]

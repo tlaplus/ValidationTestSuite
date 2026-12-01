@@ -268,7 +268,7 @@ def prepare_testcases(feature_filter, symmetry, anomalous):
 
     # Add test cases for anomalous conditions
     if anomalous:
-        new_testcases.extend(anomalous_cases())
+        new_testcases.extend(anomalous_cases(anomalous))
 
     return new_testcases
 
