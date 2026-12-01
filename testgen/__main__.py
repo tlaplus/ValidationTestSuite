@@ -235,7 +235,10 @@ def main():
             output_dir = args.output_dir,
             filter = filter,
             symmetry = not args.no_symmetry,
-            anomalous = not args.no_anomalous)
+            anomalous = [] if args.no_anomalous else [
+                # Manyan holds 5 handles, fewer than bash and bwrap need: it cannot run out of them
+                condition for condition in AnomalousCondition
+                if not (args.manyan_bin and condition == AnomalousCondition.OutOfHandles)])
 
     if args.execute:
         execute_tests(
