@@ -156,6 +156,8 @@ def main():
                         help="Apalache jar file", metavar="FILE")
     parser.add_argument("--jacoco-jar", dest="jacoco_jar",
                         help="JaCoCo jar file", metavar="FILE")
+    parser.add_argument("--manyan-bin", dest="manyan_bin",
+                        help="Manyan executable, run in TLC's place", metavar="FILE")
 
     parser.add_argument("-o", "--output-dir", dest="output_dir",
                         required=True,
@@ -213,7 +215,8 @@ def main():
         prepare_execution_environment(
             tlc_jar_override = args.tlc_jar,
             apalache_jar_override = args.apalache_jar,
-            jacoco_jar_override = args.jacoco_jar)
+            jacoco_jar_override = args.jacoco_jar,
+            manyan_bin_override = args.manyan_bin)
 
     if args.spec:
         # `--reduced-workers` only affects the specification stage.

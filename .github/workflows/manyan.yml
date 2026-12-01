@@ -1,0 +1,80 @@
+name: Manyan Validation Test Suite
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 */14 * *'
+
+env:
+  MANYAN_VERSION: 0.20.2
+  MANYAN_SHA256: b7bb8da46559772929d7c274f4aec888282ee862072643b22809971f3f28b519
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: adopt
+          java-version: 17
+      - name: Get Manyan
+        run: |
+            wget https://github.com/soasme/manyan/releases/download/v${MANYAN_VERSION}/manyan-${MANYAN_VERSION}-linux-x86_64.tar.gz -O manyan.tar.gz
+            echo "${MANYAN_SHA256}  manyan.tar.gz" | sha256sum -c
+            mkdir -p tools/manyan
+            tar -xzf manyan.tar.gz -C tools/manyan --strip-components=1
+            tools/manyan/manyan -version
+      - name: Install testgen dependencies
+        run: pip install -r requirements.txt
+      - name: Configure App armor profile to allow testgen to use bubblewrap ## https://github.com/DevToys-app/DevToys/issues/1198#issuecomment-2985517203
+        run: |
+            sudo apt-get update && sudo apt-get install -y bubblewrap uidmap apparmor-profiles apparmor-profiles-extra
+            sudo ln -s /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/bwrap
+            sudo apparmor_parser /etc/apparmor.d/bwrap
+            bwrap --ro-bind / / --unshare-user --unshare-ipc echo "bwrap successfully configured"
+      - name: Run testgen
+        run: |
+            python -m testgen -o reports/ -s -e --html -x explanation.yaml -w $(nproc) --manyan-bin tools/manyan/manyan --reduced-workers
+      - name: Compress reports before archiving.
+        if: always()
+        run: |
+            zip -r reports.zip reports/
+      - name: Archive generated reports as workflow artifact.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          include-hidden-files: true
+          name: Manyan-Validation-Test-Suite-Report
+          path: |
+            reports.zip
+      - name: Fail workflow on unexplained deviations
+        if: always()
+        run: |
+            python tools/execution_report_to_sarif.py \
+              --execution-report reports/execution/execution.json \
+              --sarif-output reports/validation.sarif \
+              --summary-output reports/execution-summary.json
+            python - <<'PY'
+            import json
+            import pathlib
+            import sys
+
+            p = pathlib.Path("reports/execution-summary.json")
+            if not p.exists():
+                print("Missing reports/execution-summary.json; failing gate.")
+                sys.exit(1)
+
+            d = json.load(p.open())
+            print(f"failed_unexplained={d.get('failed_unexplained')}")
+            sys.exit(1 if d.get("failed_unexplained", 1) > 0 else 0)
+            PY

@@ -72,6 +72,7 @@ python -m testgen -o <PATH_TO_REPORTS> -s -e --html -x explanation.yaml -w <NUM_
 * Always run the generator from its top level source directory
 * `<PATH_TO_REPORTS>` is where all the artifacts are put; if `<PATH_TO_REPORTS>` exists, ensure it is empty
 * For better performance, `<NUM_OF_WORKERS>` should correspond to number of physical cores
+* `--manyan-bin <PATH_TO_MANYAN>` runs [Manyan](https://github.com/soasme/manyan), which takes TLC's options, in TLC's place
 
 For a complete and up-to-date list of all available command-line options, run:
 

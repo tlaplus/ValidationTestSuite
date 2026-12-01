@@ -68,16 +68,18 @@ jacoco_default_jar = os.path.join('tools', 'jacoco', 'jacocoagent.jar')
 tlc_jar = None
 apalache_jar = None
 jacoco_jar = None
+manyan_bin = None
 
 tmp_dir = None
 
-def prepare_execution_environment(tlc_jar_override = None, apalache_jar_override = None, jacoco_jar_override = None):
+def prepare_execution_environment(tlc_jar_override = None, apalache_jar_override = None, jacoco_jar_override = None, manyan_bin_override = None):
     """
     Resolve TLC, Apalache, and JaCoCo jar files.
     Arguments:
         tlc_jar_override: Override the default TLC jar file
         apalache_jar_override: Override the default Apalache jar file
         jacoco_jar_override: Override the default JaCoCo jar file
+        manyan_bin_override: Manyan executable, run in TLC's place
     """
     working_dir = os.getcwd()
 
@@ -100,10 +102,12 @@ def prepare_execution_environment(tlc_jar_override = None, apalache_jar_override
             logging.error(f'Failed to validate {jar_ref}: {e}')
             exit(1)
 
-    global tlc_jar, apalache_jar, jacoco_jar
+    global tlc_jar, apalache_jar, jacoco_jar, manyan_bin
     tlc_jar = validate_jar(tlc_jar_override, tlc_default_jar, 'TLC')
     apalache_jar = validate_jar(apalache_jar_override, apalache_default_jar, 'Apalache')
     jacoco_jar = validate_jar(jacoco_jar_override, jacoco_default_jar, 'JaCoCo')
+    if manyan_bin_override:
+        manyan_bin = os.path.abspath(manyan_bin_override)
 
 async def run_wrapper(exec_dir, id, force, f):
     cache = os.path.join(exec_dir, id)
@@ -186,7 +190,7 @@ def tlc_args(spec_dir, exec_dir, desc, coverage):
     polynomial_index = random.randint(0, max_polynomial_index)
 
     # Compose cmd line
-    return [
+    args = [
         'java', '-XX:+UseParallelGC',
     ] + jacoco + [
         '-cp', tlc_jar,
@@ -200,6 +204,11 @@ def tlc_args(spec_dir, exec_dir, desc, coverage):
         '-config', os.path.join(spec_dir, desc['cfg']['file']),
         os.path.join(spec_dir, desc['main_module']) + '.tla'
     ]
+
+    if manyan_bin:
+        # Manyan takes TLC's options, in place of the JVM and its own
+        args = [manyan_bin] + search_paths_opts + args[args.index('tlc2.TLC') + 1:]
+    return args
 
 async def run_tlc_internal(spec_dir, exec_dir, desc, coverage, is_anomalous, max_concurrent_tasks=1):
     env = os.environ.copy()
